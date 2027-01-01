@@ -36,16 +36,25 @@ internal fun extractWebSubtitles(root: JSONObject): Map<String, String> {
         // Older/single-language results may not mark the original audio.
         // Only infer it from a lone original caption with no conflicting audio.
         originalCaptions.keys.singleOrNull()?.takeIf { candidate ->
-            audioLanguages.all { it == candidate }
+            audioLanguages.all { it == candidate || it.withoutRegion() == candidate }
         }
     } ?: return subtitles
 
-    val captionKey = originalCaptions[language] ?: return subtitles
-    if (!subtitles.containsKey(language)) {
-        subtitleUrl(automatic.optJSONArray(captionKey))?.let { subtitles[language] = it }
+    // Audio tags can include a region (en-US), while captions use en.
+    // Prefer exact matches and preserve script subtags (e.g. zh-Hant).
+    val captionKey = originalCaptions[language]
+        ?: originalCaptions[language.withoutRegion()]
+        ?: return subtitles
+    val captionLanguage = captionKey.removeSuffix("-orig")
+    if (!subtitles.containsKey(language) && !subtitles.containsKey(captionLanguage)) {
+        subtitleUrl(automatic.optJSONArray(captionKey))?.let { subtitles[captionLanguage] = it }
     }
     return subtitles
 }
+
+private val regionSuffix = Regex("-(?:[A-Za-z]{2}|[0-9]{3})$")
+
+private fun String.withoutRegion(): String = replace(regionSuffix, "")
 
 private fun JSONObject.audioLanguage(): String? =
     optString("language").trim().takeIf { it.isNotEmpty() && it != "null" }

@@ -131,6 +131,67 @@ class WebSubtitleMetadataTest {
         assertEquals(mapOf("en" to url("manual")), extractWebSubtitles(root))
     }
 
+    @Test
+    fun originalAudioWithRegionMatchesBaseCaptionAmongDubs() {
+        val root = metadata(
+            formats = listOf(
+                audio("de-DE"), audio("es-US"), audio("hi"), audio("id"),
+                audio("it"), audio("pt-BR"), audio("en-US", 10),
+            ),
+            automatic = mapOf(
+                "en-orig" to "en", "de-orig" to "de", "hi-orig" to "hi",
+                "id-orig" to "id", "it-orig" to "it", "pt-orig" to "pt", "es-orig" to "es",
+            ),
+        )
+        assertEquals(mapOf("en" to url("en")), extractWebSubtitles(root))
+    }
+
+    @Test
+    fun exactRegionalCaptionWinsOverBaseCaption() {
+        val root = metadata(
+            formats = listOf(audio("en-US", 10)),
+            automatic = mapOf("en-orig" to "en", "en-US-orig" to "en-us"),
+        )
+        assertEquals(mapOf("en-US" to url("en-us")), extractWebSubtitles(root))
+    }
+
+    @Test
+    fun singleCaptionWithoutMarkerMatchesRegionalAudio() {
+        val root = metadata(
+            formats = listOf(audio("pt-BR")),
+            automatic = mapOf("pt-orig" to "pt"),
+        )
+        assertEquals(mapOf("pt" to url("pt")), extractWebSubtitles(root))
+    }
+
+    @Test
+    fun regionalManualCaptionTakesPriority() {
+        val root = metadata(
+            formats = listOf(audio("en-US", 10)),
+            manual = mapOf("en-US" to "manual"),
+            automatic = mapOf("en-orig" to "auto"),
+        )
+        assertEquals(mapOf("en-US" to url("manual")), extractWebSubtitles(root))
+    }
+
+    @Test
+    fun doesNotMatchDifferentRegion() {
+        val root = metadata(
+            formats = listOf(audio("pt-BR", 10)),
+            automatic = mapOf("pt-PT-orig" to "pt-pt"),
+        )
+        assertEquals(emptyMap<String, String>(), extractWebSubtitles(root))
+    }
+
+    @Test
+    fun regionFallbackPreservesScript() {
+        val root = metadata(
+            formats = listOf(audio("zh-Hant-TW", 10)),
+            automatic = mapOf("zh-Hans-orig" to "hans", "zh-Hant-orig" to "hant"),
+        )
+        assertEquals(mapOf("zh-Hant" to url("hant")), extractWebSubtitles(root))
+    }
+
     private fun metadata(
         formats: List<JSONObject> = emptyList(),
         manual: Map<String, String> = emptyMap(),

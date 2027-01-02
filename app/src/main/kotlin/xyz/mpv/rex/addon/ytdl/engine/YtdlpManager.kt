@@ -299,24 +299,7 @@ object YtdlpManager {
                 }
             }
 
-            val subtitlesMap = mutableMapOf<String, String>()
-            root.optJSONObject("subtitles")?.let { subsJson ->
-                val langs = subsJson.keys()
-                while (langs.hasNext()) {
-                    val lang = langs.next()
-                    subsJson.optJSONArray(lang)?.let { tracks ->
-                        for (i in 0 until tracks.length()) {
-                            val trackObj = tracks.optJSONObject(i) ?: continue
-                            val ext = trackObj.optString("ext")
-                            val subUrl = trackObj.optionalString("url")
-                            if (subUrl != null && (ext == "vtt" || ext == "srt")) {
-                                subtitlesMap[lang] = subUrl
-                                break
-                            }
-                        }
-                    }
-                }
-            }
+            val subtitlesMap = extractWebSubtitles(root)
 
             var videoUrl: String? = null
             var audioUrl: String? = null
